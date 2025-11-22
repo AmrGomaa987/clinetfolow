@@ -3,7 +3,7 @@ class Company {
   final String name;
   final String companyType;
   final String description;
-  final String managerId;
+  final String? managerId;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -12,27 +12,32 @@ class Company {
     required this.name,
     required this.companyType,
     required this.description,
-    required this.managerId,
+    this.managerId,
     required this.createdAt,
     required this.updatedAt,
   });
 
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'company_type': companyType,
-    'description': description,
-    'manager_id': managerId,
-    'created_at': createdAt.toIso8601String(),
-    'updated_at': updatedAt.toIso8601String(),
-  };
+  Map<String, dynamic> toJson() {
+    final map = <String, dynamic>{
+      'id': id,
+      'name': name,
+      'company_type': companyType,
+      'description': description,
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+    };
+    if (managerId != null && managerId!.isNotEmpty) {
+      map['manager_id'] = managerId;
+    }
+    return map;
+  }
 
   factory Company.fromJson(Map<String, dynamic> json) => Company(
     id: json['id'] as String,
     name: json['name'] as String,
     companyType: json['company_type'] as String,
     description: json['description'] as String,
-    managerId: json['manager_id'] as String,
+    managerId: json['manager_id'] == null ? null : json['manager_id'] as String,
     createdAt: DateTime.parse(json['created_at'] as String),
     updatedAt: DateTime.parse(json['updated_at'] as String),
   );

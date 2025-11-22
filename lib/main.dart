@@ -4,9 +4,11 @@ import 'package:clientflow/widgets/main_layout.dart';
 import 'package:clientflow/screens/dashboard_screen.dart';
 import 'package:clientflow/screens/customers_screen.dart';
 import 'package:clientflow/screens/companies_screen.dart';
+import 'package:clientflow/screens/users_screen.dart';
 import 'package:clientflow/screens/transactions_screen.dart';
 import 'package:clientflow/screens/invoices_screen.dart';
 import 'package:clientflow/screens/accounts_screen.dart';
+import 'package:clientflow/screens/settings_screen.dart';
 import 'package:clientflow/supabase/supabase_config.dart';
 
 void main() async {
@@ -70,6 +72,8 @@ class _HomePageState extends State<HomePage> {
         return 'Customers';
       case 'companies':
         return 'Companies';
+      case 'users':
+        return 'Users';
       case 'transactions':
         return 'Transactions';
       case 'invoices':
@@ -91,6 +95,8 @@ class _HomePageState extends State<HomePage> {
         return const CustomersScreen();
       case 'companies':
         return const CompaniesScreen();
+      case 'users':
+        return const UsersScreen();
       case 'transactions':
         return const TransactionsScreen();
       case 'invoices':
@@ -98,26 +104,12 @@ class _HomePageState extends State<HomePage> {
       case 'accounts':
         return const AccountsScreen();
       case 'settings':
-        return _buildSettingsScreen();
+        return const SettingsScreen();
       default:
         return const DashboardScreen();
     }
   }
 
-  Widget _buildSettingsScreen() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.settings_outlined, size: 64, color: AppColors.lightTextSecondary),
-          const SizedBox(height: 16),
-          Text('Settings', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 8),
-          Text('Configure your CRM preferences', style: Theme.of(context).textTheme.bodyMedium),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {

@@ -59,6 +59,28 @@ class InvoiceService {
       await SupabaseService.delete(_table, filters: {'id': id});
     } catch (e) {
       print('Error deleting invoice: $e');
+      rethrow;
+    }
+  }
+
+  Future<List<Invoice>> getByStatus(String status) async {
+    try {
+      final data = await SupabaseService.select(_table, filters: {'status': status}, orderBy: 'created_at', ascending: false);
+      return data.map((json) => Invoice.fromJson(json)).toList();
+    } catch (e) {
+      print('Error fetching invoices by status: $e');
+      return [];
+    }
+  }
+
+  Future<List<Invoice>> getOverdue() async {
+    try {
+      final all = await getAll();
+      final now = DateTime.now();
+      return all.where((inv) => !inv.isPaid && inv.dueDate.isBefore(now)).toList();
+    } catch (e) {
+      print('Error fetching overdue invoices: $e');
+      return [];
     }
   }
 }

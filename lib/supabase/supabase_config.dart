@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 
 /// Generic Supabase configuration template
 /// Replace YOUR_SUPABASE_URL and YOUR_SUPABASE_ANON_KEY with your actual values
@@ -17,6 +18,46 @@ class SupabaseConfig {
 
   static SupabaseClient get client => Supabase.instance.client;
   static GoTrueClient get auth => client.auth;
+}
+
+class SupabaseStorage {
+  static const String attachmentsBucket = 'attachments';
+
+  static Future<String> uploadBytes({
+    required String bucket,
+    required String path,
+    required Uint8List bytes,
+    String? contentType,
+    bool upsert = false,
+  }) async {
+    final res = await SupabaseConfig.client.storage
+        .from(bucket)
+        .uploadBinary(path, bytes, fileOptions: FileOptions(contentType: contentType, upsert: upsert));
+    return res;
+  }
+
+  static Future<void> deleteFile({
+    required String bucket,
+    required String path,
+  }) async {
+    await SupabaseConfig.client.storage.from(bucket).remove([path]);
+  }
+
+  static String getPublicUrl({
+    required String bucket,
+    required String path,
+  }) {
+    return SupabaseConfig.client.storage.from(bucket).getPublicUrl(path);
+  }
+
+  static Future<String> createSignedUrl({
+    required String bucket,
+    required String path,
+    int expiresIn = 3600,
+  }) async {
+    final res = await SupabaseConfig.client.storage.from(bucket).createSignedUrl(path, expiresIn);
+    return res;
+  }
 }
 
 /// Generic database service for CRUD operations

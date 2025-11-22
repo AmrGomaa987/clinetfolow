@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:clientflow/theme.dart';
 import 'package:clientflow/services/customer_service.dart';
+import 'package:clientflow/services/customer_phone_service.dart';
 import 'package:clientflow/services/transaction_service.dart';
 import 'package:clientflow/models/customer.dart';
+import 'package:clientflow/models/customer_phone.dart';
 import 'package:clientflow/screens/customer_detail_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:clientflow/widgets/forms/form_sheet_scaffold.dart';
@@ -17,8 +19,10 @@ class CustomersScreen extends StatefulWidget {
 
 class _CustomersScreenState extends State<CustomersScreen> {
   final _customerService = CustomerService();
+  final _phoneService = CustomerPhoneService();
   final _transactionService = TransactionService();
   List<Customer> _customers = [];
+  Map<String, List<CustomerPhone>> _customerPhones = {}; // Cache phone numbers by customer ID
   bool _isLoading = true;
 
   @override
@@ -30,16 +34,28 @@ class _CustomersScreenState extends State<CustomersScreen> {
   Future<void> _loadCustomers() async {
     setState(() => _isLoading = true);
     final customers = await _customerService.getAll();
+    
+    // Preload all phone numbers for all customers
+    final phoneMap = <String, List<CustomerPhone>>{};
+    for (var customer in customers) {
+      try {
+        final phones = await _phoneService.getByCustomerId(customer.id);
+        phoneMap[customer.id] = phones;
+      } catch (e) {
+        print('Error loading phones for customer ${customer.id}: $e');
+        phoneMap[customer.id] = [];
+      }
+    }
+    
     setState(() {
       _customers = customers;
+      _customerPhones = phoneMap;
       _isLoading = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -131,9 +147,42 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 ),
               ),
               DataCell(
-                FutureBuilder(
-                  future: _customerService.getAll(),
-                  builder: (context, snapshot) => Text('+1-555-0000', style: Theme.of(context).textTheme.bodyMedium),
+                Builder(
+                  builder: (context) {
+                    final phones = _customerPhones[customer.id] ?? [];
+                    if (phones.isEmpty) {
+                      return Text('No phone', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.lightTextSecondary, fontStyle: FontStyle.italic));
+                    }
+                    // Get first phone (or primary if phone_type is 'primary')
+                    final primaryPhone = phones.firstWhere(
+                      (p) => p.phoneType.toLowerCase() == 'primary',
+                      orElse: () => phones.first,
+                    );
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.phone_outlined, size: 14, color: AppColors.lightTextSecondary),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            primaryPhone.phoneNumber,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (phones.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Text(
+                              '+${phones.length - 1}',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: AppColors.lightTextSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
               DataCell(
@@ -171,21 +220,21 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 ),
               ),
               DataCell(Text(dateFormat.format(customer.createdAt), style: Theme.of(context).textTheme.bodySmall)),
-              DataCell(
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => CustomerDetailScreen(customerId: customer.id),
-                          ),
-                        );
-                      },
-                      icon: Icon(Icons.visibility_outlined, size: 20, color: AppColors.royalBlue),
-                      tooltip: 'View Details',
-                    ),
+  DataCell(
+    Row(
+      children: [
+        IconButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CustomerDetailScreen(customerId: customer.id),
+              ),
+            );
+          },
+          icon: Icon(Icons.visibility_outlined, size: 20, color: AppColors.royalBlue),
+          tooltip: 'View Details',
+        ),
                     IconButton(
                       onPressed: () async {
                         final changed = await showFormSheet<bool>(

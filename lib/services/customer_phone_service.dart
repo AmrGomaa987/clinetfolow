@@ -17,10 +17,19 @@ class CustomerPhoneService {
   Future<List<CustomerPhone>> getByCustomerId(String customerId) async {
     try {
       final data = await SupabaseService.select(_table, filters: {'customer_id': customerId}, orderBy: 'created_at', ascending: false);
-      return data.map((json) => CustomerPhone.fromJson(json)).toList();
+      print('Fetched ${data.length} phones for customer $customerId');
+      final phones = data.map((json) {
+        try {
+          return CustomerPhone.fromJson(json);
+        } catch (e) {
+          print('Error parsing phone JSON: $e, JSON: $json');
+          rethrow;
+        }
+      }).toList();
+      return phones;
     } catch (e) {
-      print('Error fetching customer phones: $e');
-      return [];
+      print('Error fetching customer phones for customer $customerId: $e');
+      rethrow; // Re-throw to let FutureBuilder handle the error
     }
   }
 

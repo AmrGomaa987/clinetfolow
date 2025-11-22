@@ -6,6 +6,7 @@ import 'package:clientflow/models/company.dart';
 import 'package:intl/intl.dart';
 import 'package:clientflow/widgets/forms/form_sheet_scaffold.dart';
 import 'package:clientflow/widgets/forms/company_form_sheet.dart';
+import 'package:clientflow/screens/company_detail_screen.dart';
 
 class CompaniesScreen extends StatefulWidget {
   const CompaniesScreen({super.key});
@@ -151,7 +152,14 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
                 Row(
                   children: [
                     IconButton(
-                      onPressed: () {},
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => CompanyDetailScreen(companyId: company.id),
+                          ),
+                        );
+                      },
                       icon: Icon(Icons.visibility_outlined, size: 20, color: AppColors.royalBlue),
                       tooltip: 'View Details',
                     ),
@@ -167,6 +175,11 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
                       icon: Icon(Icons.edit_outlined, size: 20, color: AppColors.info),
                       tooltip: 'Edit',
                     ),
+                    IconButton(
+                      onPressed: () => _deleteCompany(company),
+                      icon: Icon(Icons.delete_outlined, size: 20, color: Colors.red),
+                      tooltip: 'Delete',
+                    ),
                   ],
                 ),
               ),
@@ -175,5 +188,75 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
         }).toList(),
       ),
     );
+  }
+
+  Future<void> _deleteCompany(Company company) async {
+    // Check if company has transactions to show in warning
+    final deletionInfo = await _companyService.checkDeletionConstraints(company.id);
+    final totalTxns = deletionInfo['totalTransactionCount'] as int;
+    
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Company'),
+        content: Text(
+          'Are you sure you want to delete ${company.name}? '
+          'This will also delete:\n'
+          '• All associated branches and addresses\n'
+          '• All relationships\n'
+          '${totalTxns > 0 ? '• $totalTxns associated transaction(s)\n' : ''}'
+          '\nThis action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      try {
+        // Optimistically remove from UI
+        setState(() {
+          _companies.removeWhere((c) => c.id == company.id);
+        });
+
+        await _companyService.delete(company.id);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Company deleted successfully'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          // Reload to ensure consistency
+          _loadCompanies();
+        }
+      } catch (e) {
+        // If delete failed, restore the company in the list
+        if (mounted) {
+          setState(() {
+            _companies.add(company);
+            _companies.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          });
+          final errorMsg = e.toString().replaceAll('Exception: ', '');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete company: $errorMsg'),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
+      }
+    }
   }
 }

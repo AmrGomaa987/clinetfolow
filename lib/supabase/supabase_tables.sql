@@ -11,6 +11,15 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- User companies junction table (many-to-many relationship)
+CREATE TABLE IF NOT EXISTS user_companies (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(user_id, company_id)
+);
+
 -- Customers table
 CREATE TABLE IF NOT EXISTS customers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -47,6 +56,9 @@ CREATE TABLE IF NOT EXISTS customer_attachments (
   customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
   file_name TEXT NOT NULL,
   file_url TEXT NOT NULL,
+  storage_path TEXT,
+  mime_type TEXT,
+  uploaded_by TEXT,
   uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -57,6 +69,18 @@ CREATE TABLE IF NOT EXISTS companies (
   company_type TEXT NOT NULL,
   description TEXT NOT NULL,
   manager_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Company addresses table
+CREATE TABLE IF NOT EXISTS company_addresses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  address_text TEXT NOT NULL,
+  google_map_link TEXT,
+  latitude DOUBLE PRECISION,
+  longitude DOUBLE PRECISION,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -102,16 +126,23 @@ CREATE TABLE IF NOT EXISTS bank_accounts (
 -- Transactions table
 CREATE TABLE IF NOT EXISTS transactions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
-  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE RESTRICT,
-  branch_id UUID NOT NULL REFERENCES company_branches(id) ON DELETE RESTRICT,
+  customer_id UUID REFERENCES customers(id) ON DELETE RESTRICT,
+  seller_company_id UUID REFERENCES companies(id) ON DELETE RESTRICT,
+  buyer_company_id UUID REFERENCES companies(id) ON DELETE RESTRICT,
+  branch_id UUID REFERENCES company_branches(id) ON DELETE RESTRICT,
   transaction_date TIMESTAMPTZ NOT NULL,
   payment_type TEXT NOT NULL,
   deposit_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
   installment_per_month DOUBLE PRECISION NOT NULL DEFAULT 0,
   total_amount DOUBLE PRECISION NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  -- Legacy support: keep company_id for backward compatibility
+  company_id UUID REFERENCES companies(id) ON DELETE RESTRICT,
+  CONSTRAINT transaction_participants_check CHECK (
+    (customer_id IS NOT NULL AND seller_company_id IS NOT NULL) OR
+    (seller_company_id IS NOT NULL AND buyer_company_id IS NOT NULL)
+  )
 );
 
 -- Transaction items table
@@ -134,14 +165,21 @@ CREATE TABLE IF NOT EXISTS invoices (
   invoice_number TEXT NOT NULL UNIQUE,
   total_amount DOUBLE PRECISION NOT NULL,
   due_date TIMESTAMPTZ NOT NULL,
+  status TEXT NOT NULL DEFAULT 'unpaid',
+  paid_date TIMESTAMPTZ,
+  notes TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT invoice_status_check CHECK (status IN ('paid', 'unpaid', 'overdue', 'cancelled'))
 );
 
 -- Indexes for better query performance
 CREATE INDEX IF NOT EXISTS idx_customer_phones_customer_id ON customer_phones(customer_id);
 CREATE INDEX IF NOT EXISTS idx_customer_addresses_customer_id ON customer_addresses(customer_id);
 CREATE INDEX IF NOT EXISTS idx_customer_attachments_customer_id ON customer_attachments(customer_id);
+CREATE INDEX IF NOT EXISTS idx_company_addresses_company_id ON company_addresses(company_id);
+CREATE INDEX IF NOT EXISTS idx_user_companies_user_id ON user_companies(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_companies_company_id ON user_companies(company_id);
 CREATE INDEX IF NOT EXISTS idx_company_branches_company_id ON company_branches(company_id);
 CREATE INDEX IF NOT EXISTS idx_branch_addresses_branch_id ON branch_addresses(branch_id);
 CREATE INDEX IF NOT EXISTS idx_bank_accounts_customer_id ON bank_accounts(customer_id);
@@ -149,6 +187,8 @@ CREATE INDEX IF NOT EXISTS idx_bank_accounts_company_id ON bank_accounts(company
 CREATE INDEX IF NOT EXISTS idx_transactions_customer_id ON transactions(customer_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_company_id ON transactions(company_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_branch_id ON transactions(branch_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_seller_company_id ON transactions(seller_company_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_buyer_company_id ON transactions(buyer_company_id);
 CREATE INDEX IF NOT EXISTS idx_transaction_items_transaction_id ON transaction_items(transaction_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_transaction_id ON invoices(transaction_id);
 CREATE INDEX IF NOT EXISTS idx_users_email_uniq ON users(email);

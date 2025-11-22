@@ -76,6 +76,13 @@ class AppSidebar extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 SidebarItem(
+                  icon: Icons.group_outlined,
+                  label: 'Users',
+                  isActive: currentRoute == 'users',
+                  onTap: () => onNavigate('users'),
+                ),
+                const SizedBox(height: 4),
+                SidebarItem(
                   icon: Icons.receipt_long_outlined,
                   label: 'Transactions',
                   isActive: currentRoute == 'transactions',

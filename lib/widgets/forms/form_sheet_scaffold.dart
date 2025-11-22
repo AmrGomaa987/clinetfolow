@@ -41,7 +41,7 @@ class FormSheetScaffold extends StatelessWidget {
                 children: [
                   Text(title, style: Theme.of(context).textTheme.titleLarge),
                   const Spacer(),
-                  ...?(actions ?? []),
+                  ...(actions ?? []),
                   IconButton(
                     icon: Icon(Icons.close, color: isDark ? AppColors.darkText : AppColors.lightText),
                     onPressed: () => Navigator.of(context).maybePop(),

@@ -50,6 +50,10 @@ collection
 3.4
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/collection-1.19.1/
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/collection-1.19.1/lib/
+cross_file
+3.8
+file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/cross_file-0.3.5+1/
+file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/cross_file-0.3.5+1/lib/
 crypto
 3.4
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/crypto-3.0.6/
@@ -74,6 +78,10 @@ file
 3.0
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/file-7.0.1/
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/file-7.0.1/lib/
+file_picker
+3.4
+file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/file_picker-8.3.7/
+file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/file_picker-8.3.7/lib/
 fixnum
 3.1
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/fixnum-1.1.1/
@@ -90,6 +98,10 @@ flutter_lints
 3.5
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/flutter_lints-5.0.0/
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/flutter_lints-5.0.0/lib/
+flutter_plugin_android_lifecycle
+3.7
+file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/flutter_plugin_android_lifecycle-2.0.31/
+file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/flutter_plugin_android_lifecycle-2.0.31/lib/
 functions_client
 3.0
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/functions_client-2.5.0/
@@ -350,6 +362,10 @@ web_socket_channel
 3.3
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/web_socket_channel-3.0.3/
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/web_socket_channel-3.0.3/lib/
+win32
+3.8
+file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/win32-5.15.0/
+file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/win32-5.15.0/lib/
 xdg_directories
 3.3
 file:///C:/Users/RAMA2/AppData/Local/Pub/Cache/hosted/pub.dev/xdg_directories-1.1.0/

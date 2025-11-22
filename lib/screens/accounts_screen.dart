@@ -6,6 +6,7 @@ import 'package:clientflow/services/company_service.dart';
 import 'package:clientflow/models/bank_account.dart';
 import 'package:clientflow/widgets/forms/form_sheet_scaffold.dart';
 import 'package:clientflow/widgets/forms/bank_account_form_sheet.dart';
+import 'package:clientflow/screens/account_detail_screen.dart';
 
 class AccountsScreen extends StatefulWidget {
   const AccountsScreen({super.key});
@@ -138,7 +139,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 Row(
                   children: [
                     IconButton(
-                      onPressed: () {},
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => AccountDetailScreen(accountId: account.id),
+                          ),
+                        );
+                      },
                       icon: Icon(Icons.visibility_outlined, size: 20, color: AppColors.royalBlue),
                       tooltip: 'View Details',
                     ),

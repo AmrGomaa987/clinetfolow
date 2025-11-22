@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
-import 'package:clientflow/theme.dart';
 import 'package:clientflow/models/customer.dart';
 import 'package:clientflow/services/customer_service.dart';
 import 'package:clientflow/widgets/forms/form_sheet_scaffold.dart';

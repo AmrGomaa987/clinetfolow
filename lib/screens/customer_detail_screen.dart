@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import 'package:clientflow/theme.dart';
 import 'package:clientflow/services/customer_service.dart';
 import 'package:clientflow/services/customer_phone_service.dart';
 import 'package:clientflow/services/customer_address_service.dart';
 import 'package:clientflow/services/transaction_service.dart';
+import 'package:clientflow/services/customer_attachment_service.dart';
 import 'package:clientflow/models/customer.dart';
+import 'package:clientflow/models/customer_attachment.dart';
 import 'package:intl/intl.dart';
 import 'package:clientflow/widgets/forms/form_sheet_scaffold.dart';
 import 'package:clientflow/widgets/forms/customer_phone_form_sheet.dart';
 import 'package:clientflow/widgets/forms/customer_address_form_sheet.dart';
+import 'package:clientflow/widgets/forms/customer_form_sheet.dart';
+import 'package:clientflow/core/widgets/attachment_viewer.dart';
+import 'package:clientflow/supabase/supabase_config.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class CustomerDetailScreen extends StatefulWidget {
   final String customerId;
@@ -24,6 +32,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> with Single
   final _phoneService = CustomerPhoneService();
   final _addressService = CustomerAddressService();
   final _transactionService = TransactionService();
+  final _attachmentService = CustomerAttachmentService();
   
   late TabController _tabController;
   Customer? _customer;
@@ -32,7 +41,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> with Single
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _loadCustomer();
   }
 
@@ -60,7 +69,19 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> with Single
         title: Text(_customer?.name ?? 'Customer Details'),
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: () async {
+              if (_customer == null) return;
+              final changed = await showFormSheet<bool>(
+                context,
+                CustomerFormSheet(initial: _customer),
+              );
+              if (changed == true) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Customer updated')));
+                  _loadCustomer();
+                }
+              }
+            },
             icon: Icon(Icons.edit_outlined),
             tooltip: 'Edit Customer',
           ),
@@ -151,27 +172,29 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> with Single
                     labelColor: AppColors.royalBlue,
                     unselectedLabelColor: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                     indicatorColor: AppColors.royalBlue,
-                    tabs: [
-                      Tab(text: 'Overview'),
-                      Tab(text: 'Phones'),
-                      Tab(text: 'Addresses'),
-                      Tab(text: 'Transactions'),
-                    ],
-                  ),
+                  tabs: [
+                    Tab(text: 'Overview'),
+                    Tab(text: 'Phones'),
+                    Tab(text: 'Addresses'),
+                    Tab(text: 'Transactions'),
+                    Tab(text: 'Attachments'),
+                  ],
                 ),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildOverviewTab(),
-                      _buildPhonesTab(),
-                      _buildAddressesTab(),
-                      _buildTransactionsTab(),
-                    ],
-                  ),
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildOverviewTab(),
+                    _buildPhonesTab(),
+                    _buildAddressesTab(),
+                    _buildTransactionsTab(),
+                    _buildAttachmentsTab(),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
     );
   }
 
@@ -331,6 +354,39 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> with Single
                                 ),
                               ],
                             ),
+                            if (address.googleMapLink != null && address.googleMapLink!.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              InkWell(
+                                onTap: () async {
+                                  final uri = Uri.parse(address.googleMapLink!);
+                                  if (await canLaunchUrl(uri)) {
+                                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                  } else {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Could not open ${address.googleMapLink}')),
+                                      );
+                                    }
+                                  }
+                                },
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.link_outlined, size: 16, color: AppColors.royalBlue),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        address.googleMapLink!,
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          color: AppColors.royalBlue,
+                                          decoration: TextDecoration.underline,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             if (address.latitude != null && address.longitude != null) ...[
                               const SizedBox(height: 8),
                               Text(
@@ -414,6 +470,153 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> with Single
         );
       },
     );
+  }
+
+  Widget _buildAttachmentsTab() {
+    return FutureBuilder(
+      future: _attachmentService.getByCustomerId(widget.customerId),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? [];
+        return ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Row(
+              children: [
+                Text('Attachments', style: Theme.of(context).textTheme.titleLarge),
+                const Spacer(),
+                TextButton.icon(onPressed: _uploadCustomerAttachment, icon: const Icon(Icons.upload_file), label: const Text('Upload')),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (items.isEmpty)
+              Center(child: Text('No attachments'))
+            else
+              ...items.map((a) => Card(
+                    child: ListTile(
+                      leading: Icon(
+                        (a.mimeType?.contains('pdf') ?? false) ? Icons.picture_as_pdf : Icons.image_outlined,
+                        color: AppColors.royalBlue,
+                      ),
+                      title: Text(a.fileName),
+                      subtitle: Text(a.mimeType ?? 'Unknown type'),
+                      onTap: () {
+                        if (a.fileUrl.isNotEmpty) {
+                          AttachmentViewer.show(context, url: a.fileUrl, mimeType: a.mimeType ?? 'application/octet-stream');
+                        }
+                      },
+                      trailing: IconButton(onPressed: () => _deleteCustomerAttachment(a), icon: const Icon(Icons.delete_outline)),
+                    ),
+                  )),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _uploadCustomerAttachment() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['png', 'jpg', 'jpeg', 'gif', 'pdf'],
+      withData: true,
+    );
+    if (result == null) return;
+    final file = result.files.first;
+    final data = file.bytes;
+    if (data == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to read file')));
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Max size 10 MB')));
+      return;
+    }
+    final id = const Uuid().v4();
+    final path = 'attachments/customers/${widget.customerId}/${id}_${file.name}';
+    final mime = file.extension == 'pdf' ? 'application/pdf' : 'image/${file.extension}';
+    try {
+      await SupabaseStorage.uploadBytes(bucket: SupabaseStorage.attachmentsBucket, path: path, bytes: data, contentType: mime, upsert: false);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload failed: $e. Ensure bucket "attachments" exists and storage policies allow uploads.')));
+      }
+      return;
+    }
+    final url = await SupabaseStorage.createSignedUrl(bucket: SupabaseStorage.attachmentsBucket, path: path);
+    final now = DateTime.now();
+    final uploadedBy = SupabaseConfig.auth.currentUser?.id ?? 'anonymous';
+    final payload = CustomerAttachment(
+      id: id,
+      customerId: widget.customerId,
+      fileName: file.name,
+      fileUrl: url,
+      storagePath: path,
+      mimeType: mime,
+      uploadedAt: now,
+      uploadedBy: uploadedBy,
+    );
+    final created = await _attachmentService.create(payload);
+    if (created == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to save attachment metadata. Check database table and RLS.')));
+      }
+      return;
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _deleteCustomerAttachment(CustomerAttachment a) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Attachment'),
+        content: Text('Are you sure you want to delete ${a.fileName}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        // Delete from storage if storage path exists
+        if (a.storagePath != null && a.storagePath!.isNotEmpty) {
+          try {
+            await SupabaseStorage.deleteFile(bucket: SupabaseStorage.attachmentsBucket, path: a.storagePath!);
+          } catch (e) {
+            print('Error deleting file from storage: $e');
+            // Continue with database deletion even if storage deletion fails
+          }
+        }
+        
+        await _attachmentService.delete(a.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Attachment deleted successfully'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          setState(() {});
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete attachment: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
   }
 
   Widget _buildInfoRow(String label, String value) {

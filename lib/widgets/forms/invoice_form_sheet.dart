@@ -20,7 +20,9 @@ class _InvoiceFormSheetState extends State<InvoiceFormSheet> {
   final _invoiceNoCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _dueCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
   String? _transactionId;
+  String _status = 'unpaid';
   DateTime _dueDate = DateTime.now().add(const Duration(days: 30));
   bool _saving = false;
 
@@ -39,8 +41,34 @@ class _InvoiceFormSheetState extends State<InvoiceFormSheet> {
       _amountCtrl.text = i.totalAmount.toString();
       _transactionId = i.transactionId;
       _dueDate = i.dueDate;
+      _status = i.status;
+      _notesCtrl.text = i.notes ?? '';
       _dueCtrl.text = DateFormat('yyyy-MM-dd').format(_dueDate);
+    } else {
+      // Auto-generate invoice number
+      _generateInvoiceNumber();
     }
+  }
+
+  Future<void> _generateInvoiceNumber() async {
+    final invoices = await _invoiceService.getAll();
+    final now = DateTime.now();
+    final year = now.year;
+    final month = now.month.toString().padLeft(2, '0');
+    final count = invoices.where((inv) => inv.invoiceNumber.startsWith('INV-$year-$month')).length + 1;
+    final invoiceNo = 'INV-$year-$month-${count.toString().padLeft(4, '0')}';
+    setState(() {
+      _invoiceNoCtrl.text = invoiceNo;
+    });
+  }
+
+  @override
+  void dispose() {
+    _invoiceNoCtrl.dispose();
+    _amountCtrl.dispose();
+    _dueCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadTransactions() async {
@@ -72,12 +100,20 @@ class _InvoiceFormSheetState extends State<InvoiceFormSheet> {
     setState(() => _saving = true);
     try {
       final now = DateTime.now();
+      // Determine status based on due date if creating new
+      String status = _status;
+      if (widget.initial == null && _dueDate.isBefore(now)) {
+        status = 'overdue';
+      }
+      
       final payload = Invoice(
         id: widget.initial?.id ?? const Uuid().v4(),
         transactionId: _transactionId!,
         invoiceNumber: _invoiceNoCtrl.text.trim(),
         totalAmount: double.tryParse(_amountCtrl.text.trim()) ?? 0,
         dueDate: _dueDate,
+        status: status,
+        notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         createdAt: widget.initial?.createdAt ?? now,
         updatedAt: now,
       );
@@ -146,6 +182,29 @@ class _InvoiceFormSheetState extends State<InvoiceFormSheet> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            if (widget.initial != null)
+              DropdownButtonFormField<String>(
+                value: _status,
+                decoration: const InputDecoration(labelText: 'Status', prefixIcon: Icon(Icons.info_outline)),
+                items: const [
+                  DropdownMenuItem(value: 'unpaid', child: Text('Unpaid')),
+                  DropdownMenuItem(value: 'paid', child: Text('Paid')),
+                  DropdownMenuItem(value: 'overdue', child: Text('Overdue')),
+                  DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
+                ],
+                onChanged: (v) => setState(() => _status = v ?? 'unpaid'),
+              ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _notesCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Notes (Optional)',
+                alignLabelWithHint: true,
+                prefixIcon: Icon(Icons.notes_outlined),
+              ),
             ),
             const SizedBox(height: 16),
             Row(

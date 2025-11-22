@@ -39,8 +39,7 @@ class CompanyBranchService {
       final result = await SupabaseService.insert(_table, branch.toJson());
       return result.isNotEmpty ? CompanyBranch.fromJson(result.first) : null;
     } catch (e) {
-      print('Error creating company branch: $e');
-      return null;
+      throw Exception(e);
     }
   }
 
@@ -49,8 +48,7 @@ class CompanyBranchService {
       final result = await SupabaseService.update(_table, branch.toJson(), filters: {'id': branch.id});
       return result.isNotEmpty ? CompanyBranch.fromJson(result.first) : null;
     } catch (e) {
-      print('Error updating company branch: $e');
-      return null;
+      throw Exception(e);
     }
   }
 
